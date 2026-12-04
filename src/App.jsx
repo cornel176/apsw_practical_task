@@ -27,20 +27,37 @@ function App() {
   const [filters, setFilters] = useState(initial);
   const [detail, setDetail] = useState(null);
   const [page, setPage] = useState('catalog');
+  const [cart, setCart] = useState([]);
   const visible = selectProducts(products, filters);
+  const qtyOf = id => cart.find(line => line.id === id)?.qty ?? 0;
+  const canAdd = product => qtyOf(product.id) < product.stock;
+  const totalItems = cart.reduce((sum, line) => sum + line.qty, 0);
+  const lines = cart.map(line => {
+    const p = products.find(x => x.id === line.id);
+    return { ...line, name: p.name, price: p.price, subtotal: p.price * line.qty };
+  });
+  const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
   function addToCart(product) {
-    // Sarcina de implementare a elevului.
+    if (!canAdd(product)) return;
+    setCart(current => current.some(line => line.id === product.id)
+      ? current.map(line => line.id === product.id ? { ...line, qty: line.qty + 1 } : line)
+      : [...current, { id: product.id, qty: 1 }]);
   }
   return <><header><strong>Fila Studio</strong><nav>
     <button onClick={() => { setPage('catalog'); setDetail(null); }}>Catalog</button>
-    <button onClick={() => setPage('cart')}>Coș (0)</button>
+    <button onClick={() => setPage('cart')}>Coș ({totalItems})</button>
   </nav></header><main>
-  {page === 'cart' ? <><h1>Coșul meu</h1><p>Coșul este gol.</p></> :
+  {page === 'cart' ? <><h1>Coșul meu</h1>
+    {lines.length === 0 ? <p>Coșul este gol.</p> : <>
+      <table className="cart"><thead><tr><th>Produs</th><th>Cantitate</th><th>Preț unitar</th><th>Subtotal</th></tr></thead>
+        <tbody>{lines.map(l => <tr key={l.id}><td>{l.name}</td><td>{l.qty}</td><td>{money(l.price)}</td><td>{money(l.subtotal)}</td></tr>)}</tbody></table>
+      <p><strong>Total: {money(total)}</strong></p></>}</> :
     detail ? <><button onClick={() => setDetail(null)}>← Înapoi la catalog</button>
       <h1>{detail.name}</h1><article><div className="art">{detail.icon}</div>
       <p>Cod produs: {products[0].id}</p><p>{detail.category} · Stoc: {detail.stock} buc.</p>
       <strong>{money(detail.price + 5)}</strong>
-      <button disabled={!detail.stock} onClick={() => addToCart(detail)}>Adaugă în coș</button></article></> :
+      <button disabled={!canAdd(detail)} onClick={() => addToCart(detail)}>Adaugă în coș</button>
+      {!canAdd(detail) && <p>{detail.stock ? 'Ai atins stocul maxim disponibil.' : 'Stoc epuizat.'}</p>}</article></> :
     <><h1>Papetărie</h1><Filters filters={filters} setFilters={setFilters}/>
       <p aria-live="polite">{products.length} produse găsite</p>
       {!visible.length && <p>Niciun produs pentru selecția curentă.</p>}
@@ -48,7 +65,8 @@ function App() {
         <div className="art" aria-hidden="true">{p.icon}</div><small>{p.category} · {p.id}</small>
         <h2>{p.name}</h2><p>{p.stock ? p.stock + ' buc. în stoc' : 'Stoc epuizat'}</p>
         <strong>{money(p.price)}</strong><div className="actions"><button onClick={() => setDetail(p)}>Detalii</button>
-        <button disabled={!p.stock} onClick={() => addToCart(p)}>Adaugă în coș</button></div>
+        <button disabled={!canAdd(p)} onClick={() => addToCart(p)}>Adaugă în coș</button></div>
+        {p.stock > 0 && !canAdd(p) && <small>Ai atins stocul maxim.</small>}
       </article>)}</section></>}
   </main></>;
 }
